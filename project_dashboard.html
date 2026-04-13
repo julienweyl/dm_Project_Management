@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Execution Dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --surface2: #22263a; --surface3: #2a2f47;
+    --border: #2e3350; --text: #e8eaf6; --text-muted: #7986cb; --text-dim: #4a5190;
+    --accent: #5c6bc0; --accent2: #7e57c2; --critical: #ef5350; --milestone: #ffb300;
+    --summary: #42a5f5; --task: #26a69a; --complete: #66bb6a; --row-h: 32px;
+    --header-h: 56px; --toolbar-h: 48px; --detail-w: 380px;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+  /* Loading */
+  #loading { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 9999; }
+  .spinner { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #load-msg { font-size: 13px; color: var(--text-muted); }
+
+  /* Header */
+  .app-header { height: var(--header-h); background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 20px; gap: 16px; flex-shrink: 0; }
+  .app-header h1 { font-size: 15px; font-weight: 600; }
+  .app-header .subtitle { font-size: 12px; color: var(--text-muted); }
+  .header-stats { margin-left: auto; display: flex; gap: 20px; }
+  .stat { text-align: right; }
+  .stat-val { font-size: 18px; font-weight: 700; color: var(--accent); }
+  .stat-lbl { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* Toolbar */
+  .toolbar { height: var(--toolbar-h); background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 12px; gap: 6px; flex-shrink: 0; flex-wrap: nowrap; overflow: hidden; }
+  .view-tabs { display: flex; gap: 4px; flex-shrink: 0; }
+  .view-tab { padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--text-muted); border: 1px solid transparent; transition: all 0.15s; white-space: nowrap; }
+  .view-tab:hover { background: var(--surface3); color: var(--text); }
+  .view-tab.active { background: var(--accent); color: white; }
+  .sep { width: 1px; height: 24px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+  .toolbar-btn { padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--text-muted); background: transparent; border: 1px solid var(--border); transition: all 0.15s; white-space: nowrap; flex-shrink: 0; }
+  .toolbar-btn:hover { background: var(--surface3); color: var(--text); }
+  .toolbar-btn.active { background: var(--surface3); color: var(--text); border-color: var(--accent); }
+  .search-box { padding: 5px 10px; border-radius: 6px; font-size: 12px; background: var(--surface2); border: 1px solid var(--border); color: var(--text); outline: none; width: 180px; flex-shrink: 0; }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--text-dim); }
+  .zoom-group { display: flex; gap: 2px; flex-shrink: 0; }
+  .zoom-btn { padding: 4px 9px; border-radius: 5px; font-size: 11px; cursor: pointer; color: var(--text-muted); background: var(--surface2); border: 1px solid var(--border); transition: all 0.15s; white-space: nowrap; }
+  .zoom-btn:hover, .zoom-btn.active { background: var(--surface3); color: var(--text); border-color: var(--accent); }
+  .legend { display: flex; gap: 10px; align-items: center; padding: 0 4px; flex-shrink: 0; }
+  .legend-item { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  /* Tab bar */
+  .tab-bar { height: 42px; background: var(--surface2); border-bottom: 2px solid var(--border); display: flex; align-items: flex-end; padding: 0 14px; gap: 3px; flex-shrink: 0; overflow-x: auto; overflow-y: hidden; }
+  .tab-bar::-webkit-scrollbar { height: 3px; }
+  .tab-bar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .tab { display: flex; align-items: center; gap: 7px; padding: 0 10px 0 10px; height: 32px; border-radius: 7px 7px 0 0; font-size: 11px; font-weight: 500; cursor: pointer; border: 1px solid transparent; border-bottom: none; transition: background 0.15s, color 0.15s; white-space: nowrap; max-width: 210px; min-width: 80px; position: relative; bottom: -2px; flex-shrink: 0; user-select: none; }
+  .tab.active { background: var(--surface); border-color: var(--border); color: var(--text); font-weight: 600; }
+  .tab.inactive { background: transparent; color: var(--text-muted); }
+  .tab.inactive:hover { background: var(--surface3); color: var(--text); }
+  .tab-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .tab-name { overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+  .tab-close { width: 16px; height: 16px; border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--text-dim); flex-shrink: 0; transition: all 0.1s; }
+  .tab-close:hover { background: rgba(239,83,80,0.2); color: #ef5350; }
+  .tab-add { width: 26px; height: 26px; border-radius: 6px; background: transparent; border: 1.5px dashed var(--border); display: flex; align-items: center; justify-content: center; font-size: 16px; line-height: 1; color: var(--text-dim); cursor: pointer; margin-bottom: 3px; align-self: center; transition: all 0.15s; flex-shrink: 0; }
+  .tab-add:hover { border-color: var(--accent); color: var(--accent); background: rgba(92,107,192,0.1); }
+  .tab-verified { font-size: 9px; background: rgba(102,187,106,0.18); color: #66bb6a; border-radius: 3px; padding: 1px 4px; flex-shrink: 0; font-weight: 700; letter-spacing: 0.3px; }
+
+  /* Verify button */
+  .verify-btn { display: flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--text-muted); background: transparent; border: 1px solid var(--border); transition: all 0.2s; white-space: nowrap; flex-shrink: 0; }
+  .verify-btn:hover { border-color: #66bb6a; color: #66bb6a; background: rgba(102,187,106,0.08); }
+  .verify-btn.verified { color: #66bb6a; border-color: #66bb6a; background: rgba(102,187,106,0.12); cursor: default; }
+  .verify-btn.failed  { color: var(--critical); border-color: var(--critical); background: rgba(239,83,80,0.08); }
+  .verify-spin { display: inline-block; animation: spin 0.7s linear infinite; }
+
+  /* Main */
+  .main { flex: 1; display: flex; overflow: hidden; }
+
+  /* Gantt */
+  #view-gantt { flex: 1; display: flex; overflow: hidden; }
+  #view-tree, #view-network { flex: 1; overflow: auto; padding: 20px; }
+
+  .gantt-wrap { flex: 1; display: flex; overflow: hidden; }
+  .task-list-panel { width: 300px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 2px solid var(--border); }
+  .task-list-header { height: 60px; background: var(--surface2); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 12px; flex-shrink: 0; }
+  .task-list-header span { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .task-list-body { flex: 1; overflow-y: auto; overflow-x: hidden; }
+  .task-list-body::-webkit-scrollbar { width: 6px; }
+  .task-list-body::-webkit-scrollbar-track { background: var(--surface); }
+  .task-list-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .task-row { height: var(--row-h); display: flex; align-items: center; cursor: pointer; border-bottom: 1px solid rgba(46,51,80,0.4); transition: background 0.1s; padding-right: 6px; }
+  .task-row:hover { background: var(--surface3); }
+  .task-row.selected { background: rgba(92,107,192,0.2); border-left: 2px solid var(--accent); }
+  .expand-btn { width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-size: 9px; flex-shrink: 0; transition: transform 0.15s; cursor: pointer; }
+  .expand-btn.open { transform: rotate(90deg); }
+  .expand-placeholder { width: 20px; flex-shrink: 0; }
+  .task-name-text { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .task-name-text.is-summary { font-weight: 600; color: var(--summary); }
+  .task-name-text.is-milestone { color: var(--milestone); }
+  .task-name-text.is-critical { color: #ef9a9a; }
+  .badge-c { font-size: 9px; padding: 1px 4px; border-radius: 3px; background: rgba(239,83,80,0.2); color: var(--critical); flex-shrink: 0; margin-left: 3px; }
+
+  /* Gantt chart area */
+  .gantt-chart-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .gantt-time-header { flex-shrink: 0; height: 60px; overflow-x: scroll; overflow-y: hidden; background: var(--surface2); border-bottom: 1px solid var(--border); position: relative; }
+  .gantt-time-header::-webkit-scrollbar { display: none; }
+  .gantt-time-header { scrollbar-width: none; }
+  .gantt-body { flex: 1; overflow: auto; position: relative; }
+  .gantt-body::-webkit-scrollbar { width: 8px; height: 8px; }
+  .gantt-body::-webkit-scrollbar-track { background: var(--surface); }
+  .gantt-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  /* Detail panel */
+  .detail-panel { width: var(--detail-w); flex-shrink: 0; background: var(--surface); border-left: 2px solid var(--border); overflow-y: auto; display: none; }
+  .detail-panel.open { display: block; }
+  .detail-panel::-webkit-scrollbar { width: 6px; }
+  .detail-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  .detail-header { padding: 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); z-index: 1; }
+  .detail-close { float: right; cursor: pointer; color: var(--text-dim); font-size: 16px; line-height: 1; }
+  .detail-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; padding-right: 20px; }
+  .detail-wbs { font-size: 11px; color: var(--text-muted); }
+  .detail-body { padding: 16px; }
+  .detail-section { margin-bottom: 16px; }
+  .dsec-title { font-size: 10px; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .df-label { font-size: 10px; color: var(--text-dim); margin-bottom: 2px; }
+  .df-value { font-size: 12px; font-weight: 500; }
+  .dep-list { list-style: none; }
+  .dep-item { padding: 5px 8px; margin-bottom: 3px; border-radius: 5px; background: var(--surface2); font-size: 11px; cursor: pointer; border: 1px solid transparent; transition: all 0.15s; display: flex; align-items: center; gap: 6px; }
+  .dep-item:hover { border-color: var(--accent); color: var(--accent); }
+  .dep-type { font-size: 9px; padding: 1px 5px; border-radius: 3px; background: var(--surface3); color: var(--text-muted); flex-shrink: 0; }
+  .dep-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prog-wrap { height: 6px; background: var(--surface3); border-radius: 3px; margin-top: 6px; }
+  .prog-bar { height: 100%; border-radius: 3px; background: var(--complete); }
+  .notes-box { background: var(--surface2); border-radius: 6px; padding: 10px; font-size: 11px; color: var(--text-muted); line-height: 1.5; border-left: 2px solid var(--accent); }
+
+  /* Tree view */
+  #view-tree { background: var(--bg); }
+  .tree-container { max-width: 1100px; margin: 0 auto; }
+  .tree-node-header { display: flex; align-items: center; padding: 7px 10px; border-radius: 6px; cursor: pointer; transition: background 0.1s; gap: 8px; }
+  .tree-node-header:hover { background: var(--surface2); }
+  .tree-children { padding-left: 20px; }
+  .tree-toggle { width: 14px; font-size: 9px; color: var(--text-dim); transition: transform 0.15s; flex-shrink: 0; display: inline-block; }
+  .tree-toggle.open { transform: rotate(90deg); }
+  .tree-node-name { font-size: 12px; flex: 1; }
+  .tree-node-name.tsummary { font-weight: 600; }
+  .tree-dates { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+  .tree-dur { font-size: 11px; color: var(--text-dim); white-space: nowrap; margin-left: 8px; }
+
+  /* Network view */
+  #view-network { background: var(--bg); }
+  .net-table { border-collapse: collapse; font-size: 11px; width: 100%; }
+  .net-table th { padding: 8px 10px; background: var(--surface2); border: 1px solid var(--border); text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); white-space: nowrap; }
+  .net-table td { padding: 5px 10px; border: 1px solid var(--border); vertical-align: top; }
+  .net-table tr:nth-child(even) td { background: rgba(255,255,255,0.015); }
+  .dep-link { cursor: pointer; color: var(--accent); text-decoration: none; }
+  .dep-link:hover { text-decoration: underline; }
+  .net-section-title { font-size: 15px; font-weight: 600; margin: 24px 0 12px; color: var(--text-muted); }
+
+  /* Welcome screen */
+  #welcome-screen { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 100; flex-direction: column; gap: 0; }
+  .welcome-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 48px 56px; display: flex; flex-direction: column; align-items: center; gap: 20px; max-width: 480px; width: 90%; }
+  .welcome-icon { font-size: 44px; line-height: 1; }
+  .welcome-title { font-size: 22px; font-weight: 700; color: var(--text); }
+  .welcome-sub { font-size: 13px; color: var(--text-muted); text-align: center; line-height: 1.6; }
+  .welcome-drop { width: 100%; border: 2px dashed var(--border); border-radius: 10px; padding: 32px 24px; display: flex; flex-direction: column; align-items: center; gap: 10px; cursor: pointer; transition: all 0.2s; text-align: center; }
+  .welcome-drop:hover, .welcome-drop.drag-over { border-color: var(--accent); background: rgba(92,107,192,0.06); }
+  .welcome-drop-icon { font-size: 28px; }
+  .welcome-drop-text { font-size: 13px; color: var(--text-muted); }
+  .welcome-drop-hint { font-size: 11px; color: var(--text-dim); }
+  .welcome-upload-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 24px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; color: white; background: var(--accent); border: none; transition: background 0.15s; }
+  .welcome-upload-btn:hover { background: var(--accent2); }
+  .welcome-divider { display: flex; align-items: center; gap: 12px; width: 100%; }
+  .welcome-divider::before, .welcome-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .welcome-divider span { font-size: 11px; color: var(--text-dim); }
+</style>
+</head>
+<body>
+
+<div id="loading" style="display:none">
+  <div class="spinner"></div>
+  <div id="load-msg">Loading…</div>
+</div>
+
+<div id="welcome-screen">
+  <div class="welcome-card">
+    <div class="welcome-icon">📊</div>
+    <div class="welcome-title">Project Dashboard</div>
+    <div class="welcome-sub">Visualise your Microsoft Project plan as an interactive Gantt chart, WBS tree and dependency map.</div>
+
+    <div class="welcome-drop" id="welcome-drop">
+      <div class="welcome-drop-icon">📂</div>
+      <div class="welcome-drop-text">Drag & drop your XML file here</div>
+      <div class="welcome-drop-hint">Microsoft Project .xml format</div>
+    </div>
+
+    <div class="welcome-divider"><span>or</span></div>
+
+    <label class="welcome-upload-btn" for="xml-upload-welcome">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V3M5 6l3-3 3 3"/><path d="M3 11v2a1 1 0 001 1h8a1 1 0 001-1v-2"/></svg>
+      Browse file
+    </label>
+    <input type="file" id="xml-upload-welcome" accept=".xml" style="display:none" onchange="handleUpload(event)">
+  </div>
+</div>
+
+<div class="app-header" style="display:none" id="app-header">
+  <div>
+    <h1 id="proj-title">Project Dashboard</h1>
+    <div class="subtitle" id="proj-subtitle"></div>
+  </div>
+  <div class="header-stats">
+    <div class="stat"><div class="stat-val" id="stat-total">0</div><div class="stat-lbl">Total Lines</div></div>
+    <div style="width:1px;height:32px;background:var(--border);align-self:center"></div>
+    <div class="stat"><div class="stat-val" id="stat-tasks">0</div><div class="stat-lbl">Work Tasks</div></div>
+    <div class="stat"><div class="stat-val" id="stat-milestones">0</div><div class="stat-lbl">Milestones</div></div>
+    <div class="stat"><div class="stat-val" id="stat-critical">0</div><div class="stat-lbl">Critical</div></div>
+    <div class="stat"><div class="stat-val" id="stat-duration">0</div><div class="stat-lbl">Days Total</div></div>
+  </div>
+</div>
+
+<div class="tab-bar" style="display:none" id="tab-bar">
+  <div class="tab-add" id="tab-add-btn" title="Open another XML file">+</div>
+  <input type="file" id="xml-upload" accept=".xml" style="display:none" onchange="handleUpload(event)">
+</div>
+
+<div class="toolbar" style="display:none" id="toolbar">
+  <div class="view-tabs">
+    <div class="view-tab active" onclick="switchView('gantt')">📊 Gantt</div>
+    <div class="view-tab" onclick="switchView('tree')">🌲 WBS Tree</div>
+    <div class="view-tab" onclick="switchView('network')">🔗 Dependencies</div>
+  </div>
+  <div class="sep"></div>
+  <input class="search-box" type="text" placeholder="🔍 Search tasks…" id="search-input" oninput="onSearch()">
+  <div class="sep"></div>
+  <button class="toolbar-btn active" id="btn-all" onclick="setFilter('all')">All</button>
+  <button class="toolbar-btn" id="btn-critical" onclick="setFilter('critical')">🔴 Critical</button>
+  <button class="toolbar-btn" id="btn-milestones" onclick="setFilter('milestones')">◆ Milestones</button>
+  <button class="toolbar-btn" id="btn-summary" onclick="setFilter('summary')">📁 Phases</button>
+  <div class="sep"></div>
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#42a5f5"></div>Phase</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#26a69a"></div>Task</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#ef5350"></div>Critical</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#ffb300;transform:rotate(45deg)"></div>Milestone</div>
+  </div>
+  <div class="sep"></div>
+  <div class="zoom-group" id="zoom-controls">
+    <button class="zoom-btn" onclick="setZoom('year')">Year</button>
+    <button class="zoom-btn active" onclick="setZoom('quarter')">Quarter</button>
+    <button class="zoom-btn" onclick="setZoom('month')">Month</button>
+  </div>
+  <div class="sep"></div>
+  <button class="toolbar-btn" onclick="expandAll()">Expand All</button>
+  <button class="toolbar-btn" onclick="collapseAll()">Collapse</button>
+  <div class="sep"></div>
+  <button class="verify-btn" id="verify-btn" onclick="verifyTab()">
+    <span id="verify-icon">🔍</span><span id="verify-label">Verify File</span>
+  </button>
+</div>
+
+<div class="main" style="display:none" id="main-content">
+  <div id="view-gantt" style="display:flex">
+    <div class="gantt-wrap">
+      <div class="task-list-panel">
+        <div class="task-list-header"><span>Task Name</span></div>
+        <div class="task-list-body" id="task-list-body" onscroll="syncScroll(this)"></div>
+      </div>
+      <div class="gantt-chart-panel">
+        <div class="gantt-time-header" id="gantt-time-header"></div>
+        <div class="gantt-body" id="gantt-body" onscroll="syncScroll(this)">
+          <div id="gantt-svg-wrap" style="position:relative"></div>
+        </div>
+      </div>
+    </div>
+    <div class="detail-panel" id="detail-panel">
+      <div class="detail-header">
+        <span class="detail-close" onclick="closeDetail()">&#x2715;</span>
+        <div class="detail-title" id="detail-title"></div>
+        <div class="detail-wbs" id="detail-wbs"></div>
+      </div>
+      <div class="detail-body" id="detail-body"></div>
+    </div>
+  </div>
+
+  <div id="view-tree" style="display:none">
+    <div class="tree-container" id="tree-container"></div>
+  </div>
+
+  <div id="view-network" style="display:none">
+    <div id="network-content" style="max-width:1200px;margin:0 auto"></div>
+  </div>
+</div>
+
+<script>
+// ---- XML PARSING ------------------------------------------------------------
+const DEP_TYPES = { 0:'FF', 1:'FS', 2:'SF', 3:'SS' };
+
+function getText(el, tag) {
+  const c = el.querySelector(tag);
+  return c ? c.textContent.trim() : '';
+}
+
+function parseDuration(iso) {
+  const m = iso.match(/PT(\d+)H/);
+  return m ? Math.round(parseInt(m[1]) / 8 * 10) / 10 : 0;
+}
+
+function parseXML(doc) {
+  const tasks = [];
+  doc.querySelectorAll('Task').forEach(el => {
+    const uid = parseInt(getText(el, 'UID'));
+    if (isNaN(uid)) return;
+    const preds = [];
+    el.querySelectorAll('PredecessorLink').forEach(pl => {
+      if (getText(pl, 'CrossProject') === '1') return;
+      const puid = parseInt(getText(pl, 'PredecessorUID'));
+      const type = parseInt(getText(pl, 'Type')) || 1;
+      if (!isNaN(puid)) preds.push({ uid: puid, type: DEP_TYPES[type] || 'FS' });
+    });
+    tasks.push({
+      UID: uid,
+      ID: parseInt(getText(el, 'ID')) || 0,
+      Name: getText(el, 'Name'),
+      OutlineLevel: parseInt(getText(el, 'OutlineLevel')) || 0,
+      OutlineNumber: getText(el, 'OutlineNumber'),
+      WBS: getText(el, 'WBS'),
+      Summary: getText(el, 'Summary') === '1',
+      Milestone: getText(el, 'Milestone') === '1',
+      Critical: getText(el, 'Critical') === '1',
+      PercentComplete: parseInt(getText(el, 'PercentComplete')) || 0,
+      Start: getText(el, 'Start'),
+      Finish: getText(el, 'Finish'),
+      Duration: parseDuration(getText(el, 'Duration')),
+      Notes: getText(el, 'Notes'),
+      predecessors: preds,
+    });
+  });
+  return tasks;
+}
+
+// ---- STATE ------------------------------------------------------------------
+// Active tab globals (swapped on tab switch)
+let ALL_TASKS = [], taskByUID = {}, children = {};
+let expanded = new Set(), filter = 'all', zoom = 'quarter';
+let selectedUID = null, searchTerm = '', currentView = 'gantt';
+let PROJECT_START = new Date('2026-05-01');
+let PROJECT_END   = new Date('2032-09-17');
+let TOTAL_DAYS    = (PROJECT_END - PROJECT_START) / 86400000;
+
+const ROW_H = 32, HEADER_H = 60;
+const ZOOM_CFG = { year: { dayW: 1.2 }, quarter: { dayW: 2.5 }, month: { dayW: 8 } };
+
+// ---- TAB MANAGEMENT ---------------------------------------------------------
+const TAB_COLORS = ['#66bb6a','#42a5f5','#ffb300','#ef5350','#ab47bc','#26a69a','#ff7043','#78909c'];
+let tabs = [];
+let activeTabId = null;
+let tabCounter = 0;
+
+function saveActiveState() {
+  const tab = tabs.find(t => t.id === activeTabId);
+  if (!tab) return;
+  tab.ALL_TASKS = ALL_TASKS; tab.taskByUID = taskByUID; tab.children = children;
+  tab.expanded = expanded; tab.filter = filter; tab.zoom = zoom;
+  tab.selectedUID = selectedUID; tab.searchTerm = searchTerm; tab.currentView = currentView;
+  tab.PROJECT_START = PROJECT_START; tab.PROJECT_END = PROJECT_END; tab.TOTAL_DAYS = TOTAL_DAYS;
+}
+
+function loadTabState(tab) {
+  ALL_TASKS = tab.ALL_TASKS; taskByUID = tab.taskByUID; children = tab.children;
+  expanded = tab.expanded; filter = tab.filter; zoom = tab.zoom;
+  selectedUID = tab.selectedUID; searchTerm = tab.searchTerm; currentView = tab.currentView;
+  PROJECT_START = tab.PROJECT_START; PROJECT_END = tab.PROJECT_END; TOTAL_DAYS = tab.TOTAL_DAYS;
+  activeTabId = tab.id;
+  // Sync verify button
+  syncVerifyBtn(tab);
+}
+
+function syncVerifyBtn(tab) {
+  const btn = document.getElementById('verify-btn');
+  const icon = document.getElementById('verify-icon');
+  const lbl  = document.getElementById('verify-label');
+  if (!btn) return;
+  if (tab.verified === true) {
+    btn.className = 'verify-btn verified'; icon.textContent = '✓'; lbl.textContent = 'Verified';
+  } else if (tab.verified === false && tab._verifyRan) {
+    btn.className = 'verify-btn failed'; icon.textContent = '✗'; lbl.textContent = 'Mismatch';
+  } else {
+    btn.className = 'verify-btn'; icon.textContent = '🔍'; lbl.textContent = 'Verify File';
+  }
+}
+
+function switchTab(id) {
+  if (id === activeTabId) return;
+  saveActiveState();
+  const tab = tabs.find(t => t.id === id);
+  if (!tab) return;
+  loadTabState(tab);
+  // Sync toolbar UI to new tab state
+  ['all','critical','milestones','summary'].forEach(x =>
+    document.getElementById('btn-' + x).classList.toggle('active', x === filter));
+  document.getElementById('search-input').value = searchTerm;
+  document.querySelectorAll('.zoom-btn').forEach(el =>
+    el.classList.toggle('active', el.textContent.toLowerCase() === zoom));
+  ['gantt','tree','network'].forEach((v,i) => {
+    document.querySelectorAll('.view-tab')[i].classList.toggle('active', v === currentView);
+    const ids = ['view-gantt','view-tree','view-network'];
+    document.getElementById(ids[i]).style.display = v === currentView ? (v==='gantt'?'flex':'block') : 'none';
+  });
+  document.getElementById('zoom-controls').style.display = currentView==='gantt'?'flex':'none';
+  const root = ALL_TASKS.find(t => t.OutlineLevel === 0);
+  if (root) {
+    document.getElementById('proj-title').textContent = root.Name || 'Project Dashboard';
+    document.getElementById('proj-subtitle').textContent = fmtDate(root.Start) + '  \u2192  ' + fmtDate(root.Finish);
+  }
+  if (selectedUID) document.getElementById('detail-panel').classList.add('open');
+  else document.getElementById('detail-panel').classList.remove('open');
+  updateStats();
+  renderTabBar();
+  renderCurrentView();
+}
+
+function closeTab(id) {
+  const idx = tabs.findIndex(t => t.id === id);
+  if (idx < 0) return;
+  tabs.splice(idx, 1);
+  if (tabs.length === 0) {
+    activeTabId = null;
+    document.getElementById('app-header').style.display = 'none';
+    document.getElementById('tab-bar').style.display = 'none';
+    document.getElementById('toolbar').style.display = 'none';
+    document.getElementById('main-content').style.display = 'none';
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('welcome-screen').style.display = 'flex';
+    return;
+  }
+  // Switch to adjacent tab
+  const next = tabs[Math.min(idx, tabs.length - 1)];
+  activeTabId = null; // force reload
+  switchTab(next.id);
+}
+
+function renderTabBar() {
+  const bar = document.getElementById('tab-bar');
+  const addBtn = document.getElementById('tab-add-btn');
+  bar.querySelectorAll('.tab').forEach(el => el.remove());
+  tabs.forEach(tab => {
+    const verifiedBadge = tab.verified === true ? '<span class="tab-verified">\u2713 Verified</span>' : '';
+    const el = document.createElement('div');
+    el.className = 'tab ' + (tab.id === activeTabId ? 'active' : 'inactive');
+    el.title = tab.filename;
+    el.innerHTML = '<span class="tab-dot" style="background:' + tab.color + '"></span>'
+      + '<span class="tab-name">' + xmlEsc(tab.filename) + '</span>'
+      + verifiedBadge
+      + '<span class="tab-close" data-id="' + tab.id + '">\u2715</span>';
+    el.addEventListener('click', () => switchTab(tab.id));
+    el.querySelector('.tab-close')?.addEventListener('click', e => { e.stopPropagation(); closeTab(tab.id); });
+    bar.insertBefore(el, addBtn);
+  });
+}
+
+// ---- VERIFY -----------------------------------------------------------------
+async function verifyTab() {
+  const tab = tabs.find(t => t.id === activeTabId);
+  if (!tab) return;
+  const btn  = document.getElementById('verify-btn');
+  const icon = document.getElementById('verify-icon');
+  const lbl  = document.getElementById('verify-label');
+
+  // Spinning state
+  btn.className = 'verify-btn';
+  icon.innerHTML = '<span class="verify-spin">\u21BB</span>';
+  lbl.textContent = 'Verifying…';
+
+  try {
+    // Re-parse the stored raw XML
+    const doc = new DOMParser().parseFromString(tab.rawXML, 'application/xml');
+    if (doc.querySelector('parsererror')) throw new Error('XML parse error');
+    const freshTasks = parseXML(doc);
+
+    // Checks
+    const checks = [];
+    const loaded  = tab.ALL_TASKS.length;
+    const fresh   = freshTasks.length;
+    checks.push({ label: 'Task count', pass: loaded === fresh, detail: loaded + ' loaded vs ' + fresh + ' in file' });
+
+    const loadedUIDs = new Set(tab.ALL_TASKS.map(t => t.UID));
+    const missingUIDs = freshTasks.filter(t => !loadedUIDs.has(t.UID)).length;
+    checks.push({ label: 'All UIDs present', pass: missingUIDs === 0, detail: missingUIDs === 0 ? 'All match' : missingUIDs + ' missing' });
+
+    const loadedNames = tab.ALL_TASKS.map(t => t.Name).join('|');
+    const freshNames  = freshTasks.map(t => t.Name).join('|');
+    checks.push({ label: 'Task names', pass: loadedNames === freshNames, detail: loadedNames === freshNames ? 'All match' : 'Differences found' });
+
+    const allPass = checks.every(c => c.pass);
+    tab.verified = allPass;
+    tab._verifyRan = true;
+    tab._verifyChecks = checks;
+    saveActiveState();
+
+    // Update button
+    syncVerifyBtn(tab);
+    renderTabBar();
+
+    // Show result tooltip/detail in the verify button title
+    btn.title = checks.map(c => (c.pass ? '✓' : '✗') + ' ' + c.label + ': ' + c.detail).join('\n');
+
+    // If failed, show brief detail inline
+    if (!allPass) {
+      const fail = checks.find(c => !c.pass);
+      lbl.textContent = fail ? fail.detail : 'Mismatch';
+    }
+  } catch(e) {
+    tab.verified = false; tab._verifyRan = true;
+    btn.className = 'verify-btn failed';
+    icon.textContent = '✗'; lbl.textContent = 'Error';
+    btn.title = e.message;
+  }
+}
+
+// ---- INIT -------------------------------------------------------------------
+const DEFAULT_FILE = 'Time planning_Project Execution - realistic version_260312 also with CF incorporated.xml';
+
+async function init() {
+  // Wire up the tab-bar + button
+  document.getElementById('tab-add-btn').addEventListener('click', () =>
+    document.getElementById('xml-upload').click());
+
+  // Wire up welcome screen drag-and-drop
+  const drop = document.getElementById('welcome-drop');
+  drop.addEventListener('click', () => document.getElementById('xml-upload-welcome').click());
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag-over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('drag-over'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault(); drop.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.name.endsWith('.xml')) readAndCreateTab(file);
+  });
+
+  // Try to auto-load the default file silently
+  try {
+    const res = await fetch(DEFAULT_FILE);
+    if (!res.ok) throw new Error('not found');
+    const text = await res.text();
+    createTab(text, DEFAULT_FILE);
+  } catch(e) {
+    // Default file not available — stay on welcome screen
+  }
+}
+
+function readAndCreateTab(file) {
+  document.getElementById('loading').style.display = 'flex';
+  document.getElementById('welcome-screen').style.display = 'none';
+  const reader = new FileReader();
+  reader.onload = e => createTab(e.target.result, file.name);
+  reader.onerror = () => {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('welcome-screen').style.display = 'flex';
+  };
+  reader.readAsText(file);
+}
+
+function handleUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';
+  readAndCreateTab(file);
+}
+
+function createTab(text, filename) {
+  const msg = document.getElementById('load-msg');
+  try {
+    const doc = new DOMParser().parseFromString(text, 'application/xml');
+    if (doc.querySelector('parsererror')) throw new Error('XML parse error');
+
+    // Parse tasks
+    const tasks = parseXML(doc);
+    const tByUID = {}, ch = {}, exp = new Set();
+    tasks.forEach(t => { tByUID[t.UID] = t; ch[t.UID] = []; });
+    tasks.forEach(t => {
+      if (t.OutlineLevel < 1) return;
+      const parts = t.OutlineNumber.split('.');
+      if (parts.length > 1) {
+        const parentNum = parts.slice(0, -1).join('.');
+        const parent = tasks.find(p => p.OutlineNumber === parentNum);
+        if (parent) ch[parent.UID].push(t.UID);
+      }
+    });
+    tasks.filter(t => t.OutlineLevel === 1).forEach(t => exp.add(t.UID));
+
+    // Compute date range from data
+    const dateTasks = tasks.filter(t => t.Start && t.Finish);
+    const pStart0 = dateTasks.reduce((min, t) => new Date(t.Start) < min ? new Date(t.Start) : min, new Date(dateTasks[0]?.Start || '2026-01-01'));
+    const pEnd    = dateTasks.reduce((max, t) => new Date(t.Finish) > max ? new Date(t.Finish) : max, new Date(dateTasks[0]?.Finish || '2030-01-01'));
+    // Extend start to include today (with 14-day left margin) so the today line is always visible
+    const todayDate = new Date(); todayDate.setHours(0,0,0,0);
+    const pStart = new Date(Math.min(todayDate.getTime() - 14 * 86400000, pStart0.getTime()));
+
+    // Save current tab state before switching
+    if (activeTabId !== null) saveActiveState();
+
+    // Create new tab object
+    const color = TAB_COLORS[tabCounter % TAB_COLORS.length];
+    tabCounter++;
+    const tab = {
+      id: tabCounter, filename, color,
+      rawXML: text,
+      verified: null, _verifyRan: false, _verifyChecks: [],
+      ALL_TASKS: tasks, taskByUID: tByUID, children: ch,
+      expanded: exp, filter: 'all', zoom: 'quarter',
+      selectedUID: null, searchTerm: '', currentView: 'gantt',
+      PROJECT_START: pStart, PROJECT_END: pEnd,
+      TOTAL_DAYS: (pEnd - pStart) / 86400000,
+    };
+    tabs.push(tab);
+
+    // Load it as active
+    loadTabState(tab);
+    document.getElementById('search-input').value = '';
+    ['all','critical','milestones','summary'].forEach(x =>
+      document.getElementById('btn-' + x).classList.toggle('active', x === 'all'));
+    document.querySelectorAll('.zoom-btn').forEach(el =>
+      el.classList.toggle('active', el.textContent.toLowerCase() === 'quarter'));
+
+    const root = ALL_TASKS.find(t => t.OutlineLevel === 0);
+    if (root) {
+      document.getElementById('proj-title').textContent = root.Name || filename;
+      document.getElementById('proj-subtitle').textContent = fmtDate(root.Start) + '  \u2192  ' + fmtDate(root.Finish);
+    }
+
+    updateStats();
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('app-header').style.display = 'flex';
+    document.getElementById('tab-bar').style.display = 'flex';
+    document.getElementById('toolbar').style.display = 'flex';
+    document.getElementById('main-content').style.display = 'flex';
+    document.getElementById('welcome-screen').style.display = 'none';
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('detail-panel').classList.remove('open');
+    syncVerifyBtn(tab);
+    renderTabBar();
+    renderCurrentView();
+  } catch(e) {
+    msg.textContent = 'Error: ' + e.message;
+    document.querySelector('.spinner').style.display = 'none';
+  }
+}
+
+// ---- STATS ------------------------------------------------------------------
+function updateStats() {
+  const v = ALL_TASKS.filter(t => t.OutlineLevel > 0);
+  document.getElementById('stat-total').textContent      = v.length.toLocaleString();
+  document.getElementById('stat-tasks').textContent      = v.filter(t => !t.Summary && !t.Milestone).length;
+  document.getElementById('stat-milestones').textContent = v.filter(t => t.Milestone).length;
+  document.getElementById('stat-critical').textContent   = v.filter(t => t.Critical).length;
+  const root = ALL_TASKS.find(t => t.OutlineLevel === 0);
+  if (root) document.getElementById('stat-duration').textContent =
+    Math.round((new Date(root.Finish) - new Date(root.Start)) / 86400000).toLocaleString();
+}
+
+// ---- DATE UTILS -------------------------------------------------------------
+function dateToX(s) { return ((new Date(s) - PROJECT_START) / 86400000) * ZOOM_CFG[zoom].dayW; }
+function fmtDate(s) { return new Date(s).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'2-digit' }); }
+function fmtShort(s) { return new Date(s).toLocaleDateString('en-GB', { day:'2-digit', month:'short' }); }
+function xmlEsc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function trunc(s, n) { return s.length > n ? s.substr(0, n - 1) + '\u2026' : s; }
+
+// ---- FILTER/SEARCH ----------------------------------------------------------
+function matchesFilter(t) {
+  if (searchTerm && !t.Name.toLowerCase().includes(searchTerm)) return false;
+  if (filter === 'critical')   return t.Critical;
+  if (filter === 'milestones') return t.Milestone;
+  if (filter === 'summary')    return t.Summary;
+  return true;
+}
+function getVisible() {
+  const result = [];
+  function walk(uid, depth) {
+    const t = taskByUID[uid]; if (!t) return;
+    if (matchesFilter(t)) result.push(Object.assign({}, t, { _depth: depth }));
+    if (expanded.has(uid) || searchTerm)
+      (children[uid] || []).forEach(c => walk(c, depth + 1));
+  }
+  ALL_TASKS.filter(t => t.OutlineLevel === 1).forEach(t => walk(t.UID, 0));
+  return result;
+}
+function setFilter(f) {
+  filter = f;
+  ['all','critical','milestones','summary'].forEach(x =>
+    document.getElementById('btn-' + x).classList.toggle('active', x === f));
+  saveActiveState();
+  renderCurrentView();
+}
+function onSearch() {
+  searchTerm = document.getElementById('search-input').value.toLowerCase();
+  if (searchTerm) ALL_TASKS.forEach(t => { if ((children[t.UID]||[]).length) expanded.add(t.UID); });
+  saveActiveState();
+  renderCurrentView();
+}
+function setZoom(z) {
+  zoom = z;
+  document.querySelectorAll('.zoom-btn').forEach(el =>
+    el.classList.toggle('active', el.textContent.toLowerCase() === z));
+  saveActiveState();
+  renderGantt();
+}
+function expandAll()   { ALL_TASKS.forEach(t => { if ((children[t.UID]||[]).length) expanded.add(t.UID); }); saveActiveState(); renderCurrentView(); }
+function collapseAll() { expanded.clear(); ALL_TASKS.filter(t => t.OutlineLevel===1).forEach(t => expanded.add(t.UID)); saveActiveState(); renderCurrentView(); }
+function toggleExpand(uid) { expanded.has(uid) ? expanded.delete(uid) : expanded.add(uid); saveActiveState(); renderCurrentView(); }
+
+// ---- GANTT ------------------------------------------------------------------
+function renderGantt() {
+  const vis    = getVisible();
+  const totalW = TOTAL_DAYS * ZOOM_CFG[zoom].dayW;
+  const totalH = vis.length * ROW_H;
+  renderTaskList(vis);
+  renderTimeHeader(totalW);
+  renderBars(vis, totalW, totalH);
+}
+
+function renderTaskList(vis) {
+  const el = document.getElementById('task-list-body');
+  const rows = vis.map(t => {
+    const indent  = t._depth * 18 + 8;
+    const hasKids = (children[t.UID]||[]).length > 0;
+    const expBtn  = hasKids
+      ? '<span class="expand-btn' + (expanded.has(t.UID)?' open':'') + '" data-uid="' + t.UID + '">\u25B6</span>'
+      : '<span class="expand-placeholder"></span>';
+    let nc = 'task-name-text';
+    if (t.Summary)  nc += ' is-summary';
+    if (t.Milestone) nc += ' is-milestone';
+    else if (t.Critical && !t.Summary) nc += ' is-critical';
+    const badge = (t.Critical && !t.Summary && !t.Milestone) ? '<span class="badge-c">C</span>' : '';
+    const sel   = t.UID === selectedUID ? ' selected' : '';
+    return '<div class="task-row' + sel + '" style="padding-left:' + indent + 'px" data-uid="' + t.UID + '">' +
+      expBtn +
+      '<span class="' + nc + '" title="' + xmlEsc(t.Name) + '">' + (t.Milestone ? '\u25C6 ' : '') + xmlEsc(t.Name) + '</span>' +
+      badge + '</div>';
+  });
+  el.innerHTML = rows.join('');
+  el.querySelectorAll('.expand-btn').forEach(b =>
+    b.addEventListener('click', ev => { ev.stopPropagation(); toggleExpand(+b.dataset.uid); }));
+  el.querySelectorAll('.task-row').forEach(r =>
+    r.addEventListener('click', () => selectTask(+r.dataset.uid)));
+}
+
+function renderTimeHeader(totalW) {
+  const hdr = document.getElementById('gantt-time-header');
+  const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+  const todayStr = TODAY.toISOString().split('T')[0];
+  let h = '<div style="position:relative;width:' + totalW + 'px;height:' + HEADER_H + 'px">';
+
+  const yStart = PROJECT_START.getFullYear(), yEnd = PROJECT_END.getFullYear() + 1;
+  for (let y = yStart; y <= yEnd; y++) {
+    const x = dateToX(y + '-01-01');
+
+    // Year divider — only draw the line if it's past the left edge
+    if (x > 0 && x <= totalW) {
+      h += '<div style="position:absolute;left:' + x + 'px;top:0;height:' + HEADER_H + 'px;border-left:1px solid var(--border)"></div>';
+    }
+    // Year label — clamp to left edge for partial first year, skip if off right edge
+    const labelX = Math.max(4, x);
+    if (labelX <= totalW - 20) {
+      h += '<div style="position:absolute;left:' + labelX + 'px;top:5px;font-size:11px;font-weight:700;color:var(--text-muted)">' + y + '</div>';
+    }
+
+    // Sub-labels (quarters or months) — show all that fall within [0, totalW]
+    const subs = zoom === 'month' ? [1,2,3,4,5,6,7,8,9,10,11,12] : [1,4,7,10];
+    subs.forEach(m => {
+      const mm = String(m).padStart(2,'0');
+      const mx = dateToX(y + '-' + mm + '-01');
+      if (mx < 0 || mx > totalW) return;
+      // Skip sub-label if it would collide with the year label (first label of the year)
+      if (mx < labelX + 24) return;
+      const lbl = zoom === 'month'
+        ? new Date(y + '-' + mm + '-01').toLocaleString('en', { month: 'short' })
+        : 'Q' + Math.ceil(m / 3);
+      h += '<div style="position:absolute;left:' + mx + 'px;top:28px;height:32px;border-left:1px solid rgba(46,51,80,0.55)"></div>';
+      h += '<div style="position:absolute;left:' + (mx + 3) + 'px;top:36px;font-size:10px;color:var(--text-dim)">' + lbl + '</div>';
+    });
+  }
+
+  // Today — red line only
+  const todayX = dateToX(todayStr);
+  if (todayX >= 0 && todayX <= totalW) {
+    h += '<div style="position:absolute;left:' + todayX + 'px;top:0;width:2px;height:' + HEADER_H + 'px;background:#ef5350;opacity:0.85;pointer-events:none"></div>';
+  }
+
+  h += '</div>';
+  hdr.innerHTML = h;
+}
+
+function renderBars(vis, totalW, totalH) {
+  const wrap = document.getElementById('gantt-svg-wrap');
+  wrap.style.width  = totalW + 'px';
+  wrap.style.height = totalH + 'px';
+
+  const visIdx = {};
+  vis.forEach((t, i) => { visIdx[t.UID] = i; });
+
+  const parts = [];
+  parts.push('<svg width="' + totalW + '" height="' + totalH + '" xmlns="http://www.w3.org/2000/svg" style="position:absolute;top:0;left:0">');
+  parts.push('<defs><marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#4a5190"/></marker><marker id="arr-c" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#ef5350"/></marker></defs>');
+
+  // Grid
+  parts.push('<g opacity="0.22">');
+  const gYStart = PROJECT_START.getFullYear(), gYEnd = PROJECT_END.getFullYear() + 1;
+  for (let y = gYStart; y <= gYEnd; y++) {
+    const x = dateToX(y + '-01-01');
+    if (x >= 0) parts.push('<line x1="' + x + '" y1="0" x2="' + x + '" y2="' + totalH + '" stroke="var(--border)" stroke-width="1"/>');
+    const subs = zoom === 'month' ? [1,2,3,4,5,6,7,8,9,10,11,12] : [1,4,7,10];
+    subs.forEach(m => {
+      const mx = dateToX(y + '-' + String(m).padStart(2,'0') + '-01');
+      if (mx >= 0 && mx <= totalW) parts.push('<line x1="' + mx + '" y1="0" x2="' + mx + '" y2="' + totalH + '" stroke="var(--border)" stroke-width="0.4"/>');
+    });
+  }
+  parts.push('</g>');
+
+  // Alternating rows
+  vis.forEach((_, i) => {
+    if (i % 2 === 0) parts.push('<rect x="0" y="' + (i*ROW_H) + '" width="' + totalW + '" height="' + ROW_H + '" fill="rgba(255,255,255,0.008)"/>');
+  });
+
+  // Today line — red, solid, matches header
+  const todayD = new Date(); todayD.setHours(0,0,0,0);
+  const tx = dateToX(todayD.toISOString().split('T')[0]);
+  if (tx >= 0 && tx <= totalW) parts.push('<line x1="' + tx + '" y1="0" x2="' + tx + '" y2="' + totalH + '" stroke="#ef5350" stroke-width="2" opacity="0.45"/>');
+
+  // Dependency arrows
+  vis.forEach(t => {
+    const ti  = visIdx[t.UID];
+    const ty  = ti * ROW_H + ROW_H / 2;
+    const tx1 = dateToX(t.Start);
+    t.predecessors.forEach(p => {
+      const pi = visIdx[p.uid];
+      if (pi === undefined) return;
+      const py  = pi * ROW_H + ROW_H / 2;
+      const px2 = dateToX(vis[pi].Finish);
+      const isCrit = t.Critical && vis[pi].Critical;
+      parts.push('<path d="M' + px2 + ',' + py + ' C' + (px2+18) + ',' + py + ' ' + (tx1-18) + ',' + ty + ' ' + tx1 + ',' + ty + '" stroke="' + (isCrit?'#ef5350':'#4a5190') + '" stroke-width="1" fill="none" opacity="0.55" marker-end="url(#' + (isCrit?'arr-c':'arr') + ')"/>');
+    });
+  });
+
+  // Bars
+  vis.forEach((t, i) => {
+    const y  = i * ROW_H;
+    const bY = y + 7, bH = ROW_H - 14;
+    const x1 = dateToX(t.Start), x2 = dateToX(t.Finish);
+    const w  = Math.max(x2 - x1, 2);
+    const r  = Math.min(bH / 2, 4);
+    const sel = t.UID === selectedUID;
+
+    if (t.Milestone) {
+      const cx = (x1+x2)/2, cy = y+ROW_H/2, d = 7;
+      parts.push('<polygon points="' + cx + ',' + (cy-d) + ' ' + (cx+d) + ',' + cy + ' ' + cx + ',' + (cy+d) + ' ' + (cx-d) + ',' + cy + '" fill="var(--milestone)" opacity="' + (sel?1:0.9) + '" class="bar" data-uid="' + t.UID + '" style="cursor:pointer"/>');
+      if (w > 20) parts.push('<text x="' + (cx+d+4) + '" y="' + (cy+4) + '" font-size="9" fill="var(--milestone)" opacity="0.8">' + xmlEsc(trunc(t.Name,24)) + '</text>');
+      return;
+    }
+
+    const col = t.Summary ? 'var(--summary)' : t.Critical ? 'var(--critical)' : 'var(--task)';
+    parts.push('<rect x="' + x1 + '" y="' + bY + '" width="' + w + '" height="' + bH + '" rx="' + r + '" fill="' + col + '" opacity="' + (t.Summary?0.65:0.85) + '" class="bar" data-uid="' + t.UID + '" style="cursor:pointer"/>');
+    if (t.PercentComplete > 0) {
+      const pw = w * t.PercentComplete / 100;
+      parts.push('<rect x="' + x1 + '" y="' + bY + '" width="' + pw + '" height="' + bH + '" rx="' + r + '" fill="var(--complete)" opacity="0.55"/>');
+    }
+    if (sel) parts.push('<rect x="' + (x1-1) + '" y="' + (bY-1) + '" width="' + (w+2) + '" height="' + (bH+2) + '" rx="' + (r+1) + '" fill="none" stroke="white" stroke-width="1.5" opacity="0.7"/>');
+    if (w > 50) parts.push('<text x="' + (x1+5) + '" y="' + (bY+bH-3) + '" font-size="9" fill="white" opacity="0.85">' + xmlEsc(trunc(t.Name, Math.floor(w/6))) + '</text>');
+  });
+
+  parts.push('</svg>');
+  wrap.innerHTML = parts.join('');
+  wrap.querySelectorAll('.bar').forEach(el =>
+    el.addEventListener('click', () => selectTask(+el.dataset.uid)));
+}
+
+function syncScroll(src) {
+  const tl = document.getElementById('task-list-body');
+  const gb = document.getElementById('gantt-body');
+  const th = document.getElementById('gantt-time-header');
+  if (src === tl) {
+    gb.scrollTop = src.scrollTop;
+  } else if (src === gb) {
+    tl.scrollTop = src.scrollTop;
+    th.scrollLeft = src.scrollLeft;
+  }
+}
+
+// ---- DETAIL PANEL -----------------------------------------------------------
+function selectTask(uid) {
+  selectedUID = uid;
+  const t = taskByUID[uid];
+  if (!t) return;
+  document.getElementById('detail-panel').classList.add('open');
+  document.getElementById('detail-title').textContent = t.Name;
+  document.getElementById('detail-wbs').textContent = 'WBS: ' + t.WBS + '  \u00B7  Level ' + t.OutlineLevel + '  \u00B7  ' + t.OutlineNumber;
+
+  const typeTag = t.Milestone ? '<span style="color:var(--milestone)">\u25C6 Milestone</span>'
+    : t.Summary ? '<span style="color:var(--summary)">\uD83D\uDCC1 Summary Phase</span>'
+    : '<span style="color:var(--task)">\u25CF Work Task</span>';
+  const critTag = t.Critical
+    ? '<span style="color:var(--critical)">Yes \u26A1</span>'
+    : '<span style="color:var(--text-muted)">No</span>';
+
+  const preds = t.predecessors.map(p => ({ p, task: taskByUID[p.uid] })).filter(x => x.task);
+  const succs = ALL_TASKS.filter(o => o.predecessors.some(p => p.uid === uid))
+    .map(o => ({ uid: o.UID, type: o.predecessors.find(p => p.uid === uid).type, task: o }));
+
+  let html = '<div class="detail-section"><div class="dsec-title">Details</div><div class="detail-grid">'
+    + '<div><div class="df-label">Type</div><div class="df-value">' + typeTag + '</div></div>'
+    + '<div><div class="df-label">Critical Path</div><div class="df-value">' + critTag + '</div></div>'
+    + '<div><div class="df-label">Start</div><div class="df-value">' + fmtDate(t.Start) + '</div></div>'
+    + '<div><div class="df-label">Finish</div><div class="df-value">' + fmtDate(t.Finish) + '</div></div>'
+    + '<div><div class="df-label">Duration</div><div class="df-value">' + t.Duration + ' days</div></div>'
+    + '<div><div class="df-label">WBS</div><div class="df-value" style="font-family:monospace;font-size:11px">' + xmlEsc(t.WBS) + '</div></div>'
+    + '</div><div style="margin-top:10px"><div class="df-label">Progress (' + t.PercentComplete + '%)</div>'
+    + '<div class="prog-wrap"><div class="prog-bar" style="width:' + t.PercentComplete + '%"></div></div></div></div>';
+
+  if (preds.length) {
+    html += '<div class="detail-section"><div class="dsec-title">Predecessors (' + preds.length + ')</div><ul class="dep-list">';
+    preds.forEach(x => {
+      html += '<li class="dep-item" data-uid="' + x.p.uid + '"><span class="dep-type">' + x.p.type + '</span><span class="dep-name">' + xmlEsc(x.task.Name) + '</span></li>';
+    });
+    html += '</ul></div>';
+  }
+  if (succs.length) {
+    html += '<div class="detail-section"><div class="dsec-title">Successors (' + succs.length + ')</div><ul class="dep-list">';
+    succs.forEach(s => {
+      html += '<li class="dep-item" data-uid="' + s.uid + '"><span class="dep-type">' + s.type + '</span><span class="dep-name">' + xmlEsc(s.task.Name) + '</span></li>';
+    });
+    html += '</ul></div>';
+  }
+  if (t.Notes) {
+    html += '<div class="detail-section"><div class="dsec-title">Notes</div><div class="notes-box">' + xmlEsc(t.Notes) + '</div></div>';
+  }
+
+  document.getElementById('detail-body').innerHTML = html;
+  document.getElementById('detail-body').querySelectorAll('.dep-item[data-uid]').forEach(el =>
+    el.addEventListener('click', () => selectTask(+el.dataset.uid)));
+  renderCurrentView();
+}
+
+function closeDetail() {
+  document.getElementById('detail-panel').classList.remove('open');
+  selectedUID = null;
+  renderCurrentView();
+}
+
+// ---- TREE VIEW --------------------------------------------------------------
+function renderTree() {
+  const cont = document.getElementById('tree-container');
+  cont.innerHTML = ALL_TASKS.filter(t => t.OutlineLevel === 1).map(treeNode).join('');
+  cont.querySelectorAll('[data-tree-uid]').forEach(el =>
+    el.addEventListener('click', ev => { ev.stopPropagation(); toggleExpand(+el.dataset.treeUid); renderTree(); }));
+  cont.querySelectorAll('[data-tree-sel]').forEach(el =>
+    el.addEventListener('click', ev => { ev.stopPropagation(); selectTask(+el.dataset.treeSel); switchView('gantt'); }));
+}
+
+function treeNode(t) {
+  const kids = (children[t.UID]||[]).map(u => taskByUID[u]).filter(Boolean);
+  if (!matchesFilter(t) && !kids.some(k => matchesFilter(k))) return '';
+  const isOpen = expanded.has(t.UID);
+  const col = t.Milestone ? 'var(--milestone)' : t.Critical ? 'var(--critical)' : t.Summary ? 'var(--summary)' : 'var(--text)';
+  let html = '<div style="color:' + col + '"><div class="tree-node-header">'
+    + (kids.length ? '<span class="tree-toggle' + (isOpen?' open':'') + '" data-tree-uid="' + t.UID + '">\u25B6</span>' : '<span style="width:14px;display:inline-block"></span>')
+    + '<span class="tree-node-name' + (t.Summary?' tsummary':'') + '" data-tree-sel="' + t.UID + '">' + (t.Milestone ? '\u25C6 ' : '') + xmlEsc(t.Name) + '</span>'
+    + '<span class="tree-dates">' + fmtShort(t.Start) + ' \u2192 ' + fmtShort(t.Finish) + '</span>'
+    + '<span class="tree-dur">' + t.Duration + 'd</span>'
+    + (t.Critical ? '<span class="badge-c" style="margin-left:6px">Critical</span>' : '')
+    + '</div>';
+  if (kids.length && isOpen)
+    html += '<div class="tree-children">' + kids.map(treeNode).join('') + '</div>';
+  return html + '</div>';
+}
+
+// ---- NETWORK VIEW -----------------------------------------------------------
+function renderNetwork() {
+  const cont = document.getElementById('network-content');
+  const withDeps = ALL_TASKS.filter(t => t.OutlineLevel > 0 && !t.Summary && t.predecessors.length > 0)
+    .sort((a,b) => new Date(a.Start) - new Date(b.Start));
+  const critPath = ALL_TASKS.filter(t => t.OutlineLevel > 0 && !t.Summary && t.Critical)
+    .sort((a,b) => new Date(a.Start) - new Date(b.Start));
+
+  function depCell(preds) {
+    return preds.map(p => {
+      const pt = taskByUID[p.uid]; if (!pt) return '';
+      return '<a class="dep-link" data-uid="' + p.uid + '">' + xmlEsc(trunc(pt.Name,40)) + '</a> <span class="dep-type">' + p.type + '</span>';
+    }).filter(Boolean).join('<br>') || '\u2014';
+  }
+  function succCell(uid) {
+    const rows = ALL_TASKS.filter(o => o.predecessors.some(p => p.uid === uid));
+    return rows.map(o => '<a class="dep-link" data-uid="' + o.UID + '">' + xmlEsc(trunc(o.Name,38)) + '</a>').join('<br>') || '\u2014';
+  }
+  function makeTable(rows, showSucc) {
+    let tbl = '<table class="net-table"><thead><tr><th style="min-width:220px">Task</th><th>WBS</th><th>Start \u2192 Finish</th><th>Dur.</th><th>Predecessors</th>' + (showSucc?'<th>Successors</th>':'') + '</tr></thead><tbody>';
+    rows.forEach(r => {
+      tbl += '<tr><td style="' + (r.Critical?'color:var(--critical)':'') + '">' + xmlEsc(r.Name) + '</td>'
+        + '<td style="font-family:monospace;font-size:10px;color:var(--text-dim)">' + xmlEsc(r.WBS) + '</td>'
+        + '<td style="white-space:nowrap;color:var(--text-muted)">' + fmtShort(r.Start) + ' \u2192 ' + fmtShort(r.Finish) + '</td>'
+        + '<td style="text-align:right;color:var(--text-dim)">' + r.Duration + 'd</td>'
+        + '<td>' + depCell(r.predecessors) + '</td>'
+        + (showSucc ? '<td>' + succCell(r.UID) + '</td>' : '')
+        + '</tr>';
+    });
+    return tbl + '</tbody></table>';
+  }
+
+  cont.innerHTML = '<div class="net-section-title">Critical Path Tasks (' + critPath.length + ')</div>'
+    + '<div style="overflow-x:auto">' + makeTable(critPath, true) + '</div>'
+    + '<div class="net-section-title">All Tasks with Dependencies (' + withDeps.length + ')</div>'
+    + '<div style="overflow-x:auto">' + makeTable(withDeps, false) + '</div>';
+
+  cont.querySelectorAll('.dep-link').forEach(el =>
+    el.addEventListener('click', () => { switchView('gantt'); selectTask(+el.dataset.uid); }));
+}
+
+// ---- VIEW SWITCH ------------------------------------------------------------
+function switchView(v) {
+  currentView = v;
+  document.querySelectorAll('.view-tab').forEach((el,i) =>
+    el.classList.toggle('active', ['gantt','tree','network'][i] === v));
+  document.getElementById('view-gantt').style.display   = v==='gantt'   ? 'flex'  : 'none';
+  document.getElementById('view-tree').style.display    = v==='tree'    ? 'block' : 'none';
+  document.getElementById('view-network').style.display = v==='network' ? 'block' : 'none';
+  document.getElementById('zoom-controls').style.display = v==='gantt'  ? 'flex'  : 'none';
+  saveActiveState();
+  renderCurrentView();
+}
+function renderCurrentView() {
+  if (currentView === 'gantt') renderGantt();
+  else if (currentView === 'tree') renderTree();
+  else renderNetwork();
+}
+
+init();
+</script>
+</body>
+</html>

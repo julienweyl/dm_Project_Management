@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tab Design Mockup</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --surface2: #22263a; --surface3: #2a2f47;
+    --border: #2e3350; --text: #e8eaf6; --text-muted: #7986cb; --text-dim: #4a5190;
+    --accent: #5c6bc0; --task: #26a69a; --complete: #66bb6a; --milestone: #ffb300;
+    --critical: #ef5350;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0a0c12; color: var(--text); padding: 32px; }
+
+  h2 { font-size: 13px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; }
+  .label { font-size: 11px; color: var(--text-dim); margin: 28px 0 10px; display: flex; align-items: center; gap: 8px; }
+  .label::after { content:''; flex:1; height:1px; background: var(--border); }
+
+  /* ── Simulated header ── */
+  .sim-header {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px 10px 0 0;
+    padding: 0 20px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .sim-title { font-size: 14px; font-weight: 700; }
+  .sim-subtitle { font-size: 11px; color: var(--text-muted); }
+  .sim-stats { margin-left: auto; display: flex; gap: 20px; }
+  .sim-stat-val { font-size: 17px; font-weight: 700; color: var(--accent); }
+  .sim-stat-lbl { font-size: 9px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* ── Tab bar (NEW) ── */
+  .tab-bar {
+    background: var(--surface2);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 0 16px;
+    height: 42px;
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+  }
+  .tab {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 12px 0 10px;
+    height: 32px;
+    border-radius: 7px 7px 0 0;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid transparent;
+    border-bottom: none;
+    transition: all 0.15s;
+    white-space: nowrap;
+    max-width: 220px;
+    position: relative;
+    bottom: -1px;
+  }
+  .tab .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .tab .tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .tab .close { width: 16px; height: 16px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--text-dim); flex-shrink: 0; transition: all 0.1s; }
+  .tab .close:hover { background: rgba(239,83,80,0.2); color: var(--critical); }
+
+  .tab.active {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .tab.inactive {
+    background: transparent;
+    color: var(--text-muted);
+  }
+  .tab.inactive:hover { background: var(--surface3); color: var(--text); }
+
+  .tab-add {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: transparent;
+    border: 1px dashed var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    color: var(--text-dim);
+    cursor: pointer;
+    margin-left: 4px;
+    margin-bottom: 2px;
+    transition: all 0.15s;
+    flex-shrink: 0;
+    align-self: center;
+  }
+  .tab-add:hover { border-color: var(--accent); color: var(--accent); background: rgba(92,107,192,0.1); }
+
+  /* ── Simulated toolbar ── */
+  .sim-toolbar {
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 0 12px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 0 0 10px 10px;
+  }
+  .sim-view-tab { padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 500; border: 1px solid transparent; white-space: nowrap; }
+  .sim-view-tab.active { background: var(--accent); color: white; }
+  .sim-view-tab.inactive { color: var(--text-muted); border-color: var(--border); background: var(--surface2); }
+  .sim-search { padding: 5px 10px; border-radius: 6px; font-size: 12px; background: var(--surface2); border: 1px solid var(--border); color: var(--text-dim); width: 160px; }
+  .sim-sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; }
+  .sim-btn { padding: 4px 9px; border-radius: 5px; font-size: 11px; color: var(--text-muted); background: var(--surface2); border: 1px solid var(--border); white-space: nowrap; }
+  .sim-btn.active { border-color: var(--accent); color: var(--text); }
+  .sim-gantt-stub { background: var(--surface2); border-left: 1px solid var(--border); border-right: 1px solid var(--border); height: 100px; display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-size: 12px; }
+
+  /* ── Annotation overlays ── */
+  .annotation-wrap { position: relative; }
+  .callout {
+    position: absolute;
+    background: rgba(255,179,0,0.12);
+    border: 1.5px dashed var(--milestone);
+    border-radius: 6px;
+    pointer-events: none;
+  }
+  .callout-label {
+    position: absolute;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--milestone);
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .callout-label::before { content: ''; display: block; width: 20px; height: 1.5px; background: var(--milestone); }
+
+  /* tabs color dots */
+  .dot-blue  { background: #42a5f5; }
+  .dot-green { background: var(--complete); }
+  .dot-amber { background: var(--milestone); }
+</style>
+</head>
+<body>
+
+<h2>Proposed tab design — visual mockup</h2>
+<p style="font-size:12px;color:var(--text-muted);margin-bottom:28px">This is how the dashboard will look. The tab bar sits between the header and the toolbar. Each loaded XML file gets its own tab. Click a tab to switch; click + to load another file.</p>
+
+<!-- ANNOTATED MOCKUP -->
+<div class="annotation-wrap" id="wrap">
+
+  <!-- Header -->
+  <div class="sim-header">
+    <div>
+      <div class="sim-title">Time planning_Project Execution_260226</div>
+      <div class="sim-subtitle">01 May 26 → 17 Sept 32</div>
+    </div>
+    <div class="sim-stats">
+      <div><div class="sim-stat-val">194</div><div class="sim-stat-lbl">Tasks</div></div>
+      <div><div class="sim-stat-val">68</div><div class="sim-stat-lbl">Milestones</div></div>
+      <div><div class="sim-stat-val">61</div><div class="sim-stat-lbl">Critical</div></div>
+      <div><div class="sim-stat-val">2,331</div><div class="sim-stat-lbl">Days Total</div></div>
+    </div>
+  </div>
+
+  <!-- TAB BAR (NEW) -->
+  <div class="tab-bar" id="tabbar">
+    <div class="tab active">
+      <span class="dot dot-green"></span>
+      <span class="tab-name">Time planning_Project Execution…xml</span>
+      <span class="close">✕</span>
+    </div>
+    <div class="tab inactive">
+      <span class="dot dot-blue"></span>
+      <span class="tab-name">Phase2_Planning_v2.xml</span>
+      <span class="close">✕</span>
+    </div>
+    <div class="tab inactive" style="opacity:0.5">
+      <span class="dot dot-amber"></span>
+      <span class="tab-name">CF_incorporated_v3.xml</span>
+      <span class="close">✕</span>
+    </div>
+    <div class="tab-add">+</div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="sim-toolbar">
+    <div class="sim-view-tab active">📊 Gantt</div>
+    <div class="sim-view-tab inactive">🌲 WBS Tree</div>
+    <div class="sim-view-tab inactive">🔗 Dependencies</div>
+    <div class="sim-sep"></div>
+    <div class="sim-search" style="color:#4a5190">🔍 Search tasks…</div>
+    <div class="sim-sep"></div>
+    <div class="sim-btn active">All</div>
+    <div class="sim-btn">🔴 Critical</div>
+    <div class="sim-btn">◆ Milestones</div>
+    <div class="sim-btn">📁 Phases</div>
+    <div class="sim-sep"></div>
+    <div class="sim-btn">Year</div>
+    <div class="sim-btn active">Quarter</div>
+    <div class="sim-btn">Month</div>
+  </div>
+
+  <!-- Gantt stub -->
+  <div class="sim-gantt-stub">Gantt chart area — updates instantly when switching tabs</div>
+
+</div>
+
+<!-- LEGEND / BEHAVIOUR NOTES -->
+<div style="margin-top:32px;display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:700px">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px">
+    <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px">Tab anatomy</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:center;gap:10px;font-size:12px">
+        <span style="width:8px;height:8px;border-radius:50%;background:var(--complete);flex-shrink:0"></span>
+        <span style="color:var(--text-muted)">Coloured dot — unique per tab for quick visual ID</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;font-size:12px">
+        <span style="font-size:10px;background:var(--surface2);border:1px solid var(--border);padding:2px 7px;border-radius:4px;color:var(--text-muted)">filename.xml</span>
+        <span style="color:var(--text-muted)">Truncated filename, full name on hover tooltip</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;font-size:12px">
+        <span style="font-size:11px;color:var(--text-dim);background:var(--surface3);width:18px;height:18px;border-radius:3px;display:flex;align-items:center;justify-content:center">✕</span>
+        <span style="color:var(--text-muted)">Close — removes the tab from the session</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;font-size:12px">
+        <span style="font-size:14px;border:1.5px dashed var(--border);width:22px;height:22px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--text-dim)">+</span>
+        <span style="color:var(--text-muted)">Open file picker to load a new XML tab</span>
+      </div>
+    </div>
+  </div>
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px">
+    <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px">Behaviour</div>
+    <div style="display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--text-muted)">
+      <div>📂 <b style="color:var(--text)">Default tab</b> — existing XML auto-loaded on start</div>
+      <div>⚡ <b style="color:var(--text)">Instant switch</b> — full re-render, no page reload</div>
+      <div>🔒 <b style="color:var(--text)">Isolated state</b> — each tab remembers its own zoom, filters, expanded rows & selected task</div>
+      <div>➕ <b style="color:var(--text)">No limit</b> — load as many XML files as needed</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
